@@ -245,7 +245,11 @@ public class TaxaAuthority implements Authority {
 
   @Override
   public Map<String, Codelist> getCodelists() {
-    return Map.of();
+    var species = new org.integratedmodelling.klab.api.knowledge.impl.CodelistImpl();
+    species.setName("species");
+    var genera = new org.integratedmodelling.klab.api.knowledge.impl.CodelistImpl();
+    genera.setName("genera");
+    return Map.of("species", species, "genera", genera);
   }
 
   @Override
