@@ -91,16 +91,19 @@ public class TaxaAuthority implements Authority {
   /** Pinned taxon identities are immutable; query indexes may change independently. */
   @Override
   public CachePolicy getCachePolicy() {
-    return new CachePolicy("col-xr-2", Long.MAX_VALUE, 86400, 86400);
+    return new CachePolicy("col-xr-3", Long.MAX_VALUE, 86400, 86400);
   }
+
+  @Override public Set<String> getSemanticBoundaries() { return Set.copyOf(TaxaRanks.ALL); }
 
   @Override
   public String configure(ConfigurationRequest request) {
+    request.requireSupportedBoundaries(getSemanticBoundaries());
     var parameters = request.parameters();
     if (!URN.equals(parameters.get("urn")))
       throw new IllegalArgumentException("Wrong taxa provider URN");
     for (var key : parameters.keySet()) {
-      if (!PARAMETERS.contains(key))
+      if (!PARAMETERS.contains(key) && !"semanticBoundaries".equals(key))
         throw new IllegalArgumentException("Unknown taxa parameter: " + key);
     }
     int dataset = integer(parameters, "datasetKey", null, 1, Integer.MAX_VALUE);
@@ -139,13 +142,20 @@ public class TaxaAuthority implements Authority {
 
   @Override
   public Identity resolveIdentity(String configurationId, String identityId) {
+    return resolveIdentity(configurationId, identityId, ResolutionMode.CONFIGURED);
+  }
+
+  @Override public Identity resolveIdentity(String configurationId, String identityId, ResolutionMode mode) {
     var bridge = bridge(configurationId);
     try {
       String id = code(identityId);
       synchronized (bridge) {
         var accepted = accepted(bridge, id, new HashSet<>());
-        validateHierarchy(bridge, accepted);
-        return identity(bridge, accepted, 1);
+        String boundary = required(accepted.path("name"), "rank").toUpperCase(Locale.ROOT);
+        boolean deferred = mode == ResolutionMode.CONFIGURED && bridge.request.semanticBoundaries().containsKey(boundary);
+        if (!deferred) validateHierarchy(bridge, accepted);
+        return new ClassifiedIdentity(identity(bridge, accepted, 1), Set.of(boundary),
+            deferred ? HierarchyStatus.DEFERRED : HierarchyStatus.COMPLETE);
       }
     } catch (RuntimeException e) {
       return failure(bridge, identityId, e.getMessage());

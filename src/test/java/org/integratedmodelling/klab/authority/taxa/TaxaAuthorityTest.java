@@ -13,6 +13,27 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class TaxaAuthorityTest {
+  @Test void boundaryUsesAcceptedRankAndSkipsAncestryUntilRequested() {
+    responses.put("/dataset/123/nameusage/S1", usage("S1", "A1", "synonym", "subspecies"));
+    var original = request("TAXA", "biology:Taxon");
+    var parameters = new HashMap<String, Object>(original.parameters());
+    parameters.put("semanticBoundaries", Map.of("SPECIES", "biology:Species"));
+    var bridge = authority.configure(new ConfigurationRequest(original.worldview(), original.name(), original.rootIdentity(), parameters));
+    var selected = authority.resolveIdentity(bridge, "S1");
+    assertTrue(selected.getNotifications().isEmpty());
+    assertEquals("A1", selected.getId());
+    assertEquals(Set.of("SPECIES"), selected.getSemanticBoundaries());
+    assertEquals(org.integratedmodelling.klab.api.services.Authority.HierarchyStatus.DEFERRED, selected.getHierarchyStatus());
+    assertTrue(selected.getParentIds().isEmpty());
+    assertTrue(requests.stream().noneMatch(r -> r.endsWith("/nameusage/G1") || r.endsWith("/nameusage/N")));
+    var full = authority.resolveIdentity(bridge, "A1", org.integratedmodelling.klab.api.services.Authority.ResolutionMode.FULL_HIERARCHY);
+    assertTrue(full.getNotifications().isEmpty());
+    assertEquals(selected.getConceptName(), full.getConceptName());
+    assertEquals(List.of("G1"), full.getParentIds());
+    assertEquals(org.integratedmodelling.klab.api.services.Authority.HierarchyStatus.COMPLETE, full.getHierarchyStatus());
+    assertTrue(requests.stream().anyMatch(r -> r.endsWith("/nameusage/N")));
+  }
+
   private HttpServer server;
   private TaxaAuthority authority;
   private final Map<String, String> responses = new HashMap<>();

@@ -60,6 +60,7 @@ The binding name `TAXA` is arbitrary. Once configured, `TAXA:5WZLF` requests tha
 | `timeoutSeconds` | `20` | Whole HTTP request deadline, 1–120 seconds. |
 | `searchLimit` | `25` | First-page candidate limit, 1–100. |
 | `cacheSize` | `5000` | Maximum cached name usages per bridge, 1–100000. |
+| `semanticBoundaries` | Empty map | Map supported uppercase ranks to worldview identity URNs to defer ancestry after accepted-code reconciliation. |
 
 Unknown parameters are rejected to catch configuration typos. Direct provider `configure()` creates
 a transient handle and bounded LRU cache; the Reasoner reuses identical active declarations and
@@ -67,6 +68,24 @@ wraps the provider with its shared persistent authority cache. The externally re
 contains the worldview/local configuration name and a fingerprint of the root, full parameter map,
 provider implementation and cache policy. It remains stable across restart/reload when these match.
 `releaseConfiguration()` invalidates the live handle but retains persisted results for later reuse.
+
+### Optional semantic boundaries
+
+The optional `semanticBoundaries` parameter maps supported uppercase ranks to declared worldview
+identity categories, for example `{"SPECIES": "life:SpeciesIdentity", "GENUS": "life:GenusIdentity"}`.
+Classification uses the **accepted canonical usage's rank**, after synonym reconciliation. It does
+not use the synonym's rank or a user-selected search filter. Unsupported boundary IDs are rejected.
+
+Mapped identities return `HierarchyStatus.DEFERRED` and no parent/base edges, skipping ancestor
+lookups and lineage validation during insertion. The Reasoner attaches them to the configured
+categories and bridge root. Unmapped ranks retain complete hierarchy resolution. Request
+`resolveIdentity(config, code, ResolutionMode.FULL_HIERARCHY)` to validate the lineage on demand;
+the Reasoner's authenticated `POST /api/v1/authority/hierarchy` enriches the same concept.
+
+This requires updated services and provider builds plus a worldview reload. The persistent
+authority cache isolates mappings and keeps deferred and full records separate. The general
+contract also permits provider-attested authoritative codelists as boundaries; the TAXA provider
+currently advertises ranks, not codelist membership, for this purpose.
 
 Persistence belongs to the Reasoner core, not TAXA. It stores successful identities, search pages
 and reconciliation results under its `services/reasoner/authority-cache` data directory. Cached
