@@ -221,8 +221,9 @@ class TaxaAuthorityTest {
       responses.put(
           "/dataset/123/match/nameusage",
           "{\"match\":true,\"type\":\"" + type + "\",\"usage\":{\"id\":\"A1\"}}");
-      error(
-          authority.reconcile(config, Map.of("scientificName", "Oenanthe", "kingdom", "Plantae")));
+      var missing = authority.reconcile(config, Map.of("scientificName", "Oenanthe", "kingdom", "Plantae"));
+      error(missing);
+      assertEquals(Notification.Outcome.Ignored, missing.getNotifications().getFirst().getOutcome());
     }
     responses.put(
         "/dataset/123/match/nameusage",
@@ -232,6 +233,10 @@ class TaxaAuthorityTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> authority.reconcile(config, Map.of("scientificName", "x", "datasetKey", "other")));
+    responses.remove("/dataset/123/match/nameusage");
+    var outage = authority.reconcile(config, Map.of("scientificName", "Oenanthe"));
+    error(outage);
+    assertEquals(Notification.Outcome.Failure, outage.getNotifications().getFirst().getOutcome());
   }
 
   @Test

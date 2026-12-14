@@ -191,7 +191,9 @@ public class TaxaAuthority implements Authority {
         return failure(
             bridge,
             hints.get("scientificName"),
-            "Reconciliation requires an unambiguous taxon; match type: " + type);
+            "Reconciliation requires an unambiguous taxon; match type: " + type,
+            match.path("match").isBoolean() && Set.of("ambiguous", "higherrank", "none", "unsupported").contains(type)
+                ? Notification.Outcome.Ignored : Notification.Outcome.Failure);
       }
       return resolveIdentity(configurationId, required(match.path("usage"), "id"));
     } catch (RuntimeException e) {
@@ -405,6 +407,10 @@ public class TaxaAuthority implements Authority {
   }
 
   private Identity failure(Bridge bridge, String id, String message) {
+    return failure(bridge, id, message, Notification.Outcome.Failure);
+  }
+
+  private Identity failure(Bridge bridge, String id, String message, Notification.Outcome outcome) {
     return new TaxonIdentity(
         id,
         null,
@@ -416,7 +422,7 @@ public class TaxaAuthority implements Authority {
         id,
         0,
         null,
-        List.of(Notification.error("TAXA: " + message)));
+        List.of(Notification.error("TAXA: " + message, outcome)));
   }
 
   private Bridge bridge(String id) {
