@@ -22,12 +22,16 @@ within that binding. Different releases must not be treated as automatically equ
 Generated concept names include the dataset key and a collision-free hexadecimal encoding of the
 accepted code. The Reasoner isolates each worldview-local binding in its own internal ontology.
 
-No mutable project or “latest release” alias is accepted. Configuration requires a positive numeric
-dataset key whose metadata declares `origin=xrelease`, `sourceKey=3` (Catalogue of Life), no deletion,
-and public access. There is no default release and no silent upgrade. Release availability must be
-managed with the worldview: pinning makes content reproducible while available, but does not
-guarantee indefinite hosting. A deleted older release was observed during development; production
-needs a retained upstream release or a preserved local ChecklistBank instance.
+A numeric dataset key pins one public, available Extended Release from Catalogue of Life project 3.
+Monthly releases can expire in ChecklistBank. To reproduce a historical worldview, use a retained
+release or a preserved ChecklistBank instance.
+
+With the public ChecklistBank endpoint, set `datasetKey: "latest"` to follow the latest Extended
+Release. Reasoner resolves ChecklistBank's `3LXR` alias to a numeric key at startup and on explicit
+worldview reload. A candidate uses that numeric key for its entire validation. A successful
+candidate publishes a new generation bound to that release. Later releases can change taxonomic
+status or hierarchy, or retire a code, so every changed release goes through worldview validation.
+Use a numeric key for custom endpoints or when reproducibility matters.
 
 The provider accepts `accepted` and `provisionally accepted` taxa. A `synonym` redirects to its
 accepted taxon, producing the same identity and concept name, rather than a synonym subclass.
@@ -55,7 +59,7 @@ The binding name `TAXA` is arbitrary. Once configured, `TAXA:5WZLF` requests tha
 | Parameter | Default | Contract |
 | --- | --- | --- |
 | `urn` | Required | Exactly `klab.authority.taxa`. |
-| `datasetKey` | Required | Positive integer key of a public, available COL XR release. Integer strings are also accepted; aliases such as `3LR` are rejected. |
+| `datasetKey` | Required | Positive integer key of a public, available COL XR release. Integer strings are also accepted. Use `"latest"` in a Reasoner worldview with the public ChecklistBank endpoint. |
 | `endpoint` | `https://api.checklistbank.org` | ChecklistBank base URL. HTTPS required, except loopback HTTP for local tests/development. May include a base path. |
 | `timeoutSeconds` | `20` | Whole HTTP request deadline, 1–120 seconds. |
 | `searchLimit` | `25` | First-page candidate limit, 1–100. |

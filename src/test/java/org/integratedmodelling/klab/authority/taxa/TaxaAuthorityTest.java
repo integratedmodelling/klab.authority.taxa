@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.integratedmodelling.klab.api.services.Authority.ConfigurationRequest;
+import org.integratedmodelling.klab.api.services.AuthorityConfigurationException;
 import org.integratedmodelling.klab.api.services.runtime.Notification;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -84,6 +85,30 @@ class TaxaAuthorityTest {
 
   private String configure() {
     return authority.configure(request("TAXA", "biology:Taxon"));
+  }
+
+  @Test
+  void explainsEachDatasetRejectionUsingOnlyTheMetadataRequest() {
+    var fixture = "{\"key\":123,\"sourceKey\":3,\"origin\":\"xrelease\"}";
+    var rejections = Map.of(
+        fixture.replace("123", "124"), "ChecklistBank returned a missing or different key for datasetKey 123",
+        fixture.replace("3,\"origin", "2,\"origin"), "ChecklistBank dataset 123 is not from Catalogue of Life project 3",
+        fixture.replace("xrelease", "release"), "ChecklistBank dataset 123 is not a Catalogue of Life Extended Release",
+        fixture.replace("}", ",\"private\":true}"), "The configured ChecklistBank dataset is private",
+        fixture.replace("}", ",\"deleted\":\"2026-12-14T10:43:48.80109\"}"), "ChecklistBank dataset 123 is marked deleted");
+    for (var entry : rejections.entrySet()) {
+      responses.put("/dataset/123", entry.getKey());
+      requests.clear();
+      var rejection = assertThrows(AuthorityConfigurationException.class, this::configure);
+      assertEquals(entry.getValue(), rejection.getMessage());
+      assertTrue(rejection.remedy().contains("Set datasetKey in the worldview TAXA binding"));
+      assertTrue(rejection.remedy().contains("revalidate"));
+      assertEquals(List.of("/dataset/123"), requests);
+    }
+    responses.put("/dataset/123", fixture);
+    requests.clear();
+    assertNotNull(configure());
+    assertEquals(List.of("/dataset/123"), requests);
   }
 
   private static String usage(String id, String parent, String status, String rank) {

@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.integratedmodelling.klab.api.collections.Pair;
 import org.integratedmodelling.klab.api.knowledge.Codelist;
 import org.integratedmodelling.klab.api.services.Authority;
+import org.integratedmodelling.klab.api.services.AuthorityConfigurationException;
 import org.integratedmodelling.klab.api.services.runtime.Notification;
 
 /** Taxa from one explicitly pinned Catalogue of Life Extended Release per worldview bridge. */
@@ -113,14 +114,7 @@ public class TaxaAuthority implements Authority {
     var endpoint = endpoint(parameters.getOrDefault("endpoint", "https://api.checklistbank.org"));
     var timeout = Duration.ofSeconds(seconds);
     var metadata = client.get(URI.create(endpoint + "/dataset/" + dataset), timeout);
-    if (metadata.path("key").asInt(-1) != dataset
-        || metadata.path("sourceKey").asInt(-1) != 3
-        || !"xrelease".equals(metadata.path("origin").asText().toLowerCase(Locale.ROOT))
-        || metadata.hasNonNull("deleted")
-        || metadata.path("private").asBoolean(false)) {
-      throw new IllegalArgumentException(
-          "datasetKey must name an available public COL Extended Release from project 3");
-    }
+    validateDataset(dataset, endpoint, metadata);
     var id = UUID.randomUUID().toString();
     bridges.put(
         id,
@@ -133,6 +127,29 @@ public class TaxaAuthority implements Authority {
             cache,
             metadata));
     return id;
+  }
+
+  private static void validateDataset(int dataset, String endpoint, JsonNode metadata) {
+    String problem;
+    if (metadata.path("key").asInt(-1) != dataset) {
+      problem = "ChecklistBank returned a missing or different key for datasetKey " + dataset;
+    } else if (metadata.path("private").asBoolean(false)) {
+      problem = "The configured ChecklistBank dataset is private";
+    } else if (metadata.hasNonNull("deleted")) {
+      problem = "ChecklistBank dataset " + dataset + " is marked deleted";
+    } else if (metadata.path("sourceKey").asInt(-1) != 3) {
+      problem = "ChecklistBank dataset " + dataset + " is not from Catalogue of Life project 3";
+    } else if (!"xrelease".equals(metadata.path("origin").asText().toLowerCase(Locale.ROOT))) {
+      problem = "ChecklistBank dataset " + dataset + " is not a Catalogue of Life Extended Release";
+    } else {
+      return;
+    }
+    String replacement = "an available public Catalogue of Life Extended Release from project 3";
+    if ("https://api.checklistbank.org".equals(endpoint)) replacement = "\"latest\" or " + replacement;
+    throw new AuthorityConfigurationException(
+        problem,
+        "Set datasetKey in the worldview TAXA binding to " + replacement
+            + ", then reload and revalidate the worldview and its release-scoped taxon references");
   }
 
   @Override
